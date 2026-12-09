@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Bazuca Mime</string>
+	<key>CFBundleExecutable</key>
+	<string>Bazuca Mime</string>
+	<key>CFBundleIconFile</key>
+	<string>mime</string>
+	<key>CFBundleIconName</key>
+	<string>mime</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.bazucasoft.mime</string>
+	<key>CFBundleName</key>
+	<string>Bazuca Mime</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>12.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_adb-tls-connect._tcp</string>
+		<string>_adb-tls-pairing._tcp</string>
+		<string>_adb._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Bazuca Mime connects to your phone over Wi-Fi (Wireless debugging) to show its screen on this Mac.</string>
+</dict>
+</plist>

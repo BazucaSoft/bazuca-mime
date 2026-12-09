@@ -1,0 +1,5 @@
+local.mk
+*.app.tmp/
+*.zip
+zip.tmp/
+.DS_Store
