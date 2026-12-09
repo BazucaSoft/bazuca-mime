@@ -7,6 +7,8 @@ Genymobile.
 Bazuca Mime is an independent project. It is not affiliated with, endorsed or sponsored by Genymobile, the scrcpy
 project, Google, Apple or any phone maker. See [Legal](#legal).
 
+![Bazuca Mime: the phone's screen in a window on the Mac](screenshots/01-phone-window.webp)
+
 ## Features
 
 - **Your phone in a window laid out like the iOS Simulator's.** A floating bar holds the window buttons, the phone's
