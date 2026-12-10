@@ -36,7 +36,7 @@ final class SheetWindow: NSObject, NSWindowDelegate {
     private let hero = HeroView()
     private let titleLabel = NSTextField(labelWithString: "")
     private let messageLabel = NSTextField(wrappingLabelWithString: "")
-    private let noteLabel = NSTextField(wrappingLabelWithString: "")
+    private let noteView = NoteView(width: SheetWindow.width - 2 * SheetWindow.margin)
     private let field = NSTextField()
     private let bar = ProgressBar()
     private let detailLabel = NSTextField(labelWithString: "")
@@ -68,12 +68,12 @@ final class SheetWindow: NSObject, NSWindowDelegate {
     func show(_ s: Sheet) {
         shown += 1
         let w = window ?? makeWindow()
-        if noteLabel.currentEditor() != nil { w.makeFirstResponder(nil) }  // its link was clicked: let go of the old note
+        if w.firstResponder === noteView { w.makeFirstResponder(nil) }  // its link was clicked: let go of the old note
         hero.art = s.art
         titleLabel.stringValue = s.title
         messageLabel.stringValue = s.message
-        noteLabel.attributedStringValue = noteText(s.note ?? "", link: s.link)
-        noteLabel.isHidden = s.note == nil
+        noteView.text = noteText(s.note ?? "", link: s.link)
+        noteView.isHidden = s.note == nil
         field.stringValue = ""
         field.placeholderString = s.field
         field.isHidden = s.field == nil
@@ -121,17 +121,16 @@ final class SheetWindow: NSObject, NSWindowDelegate {
         closingByButton = false
     }
 
-    /// The note, centred, with its link (shown by the label only while it's selectable, which also makes it clickable).
+    /// The note, centred, with its link.
     private func noteText(_ note: String, link: (text: String, url: URL)?) -> NSAttributedString {
         let centred = NSMutableParagraphStyle()
         centred.alignment = .center
         let text = NSMutableAttributedString(string: note, attributes: [
-            .font: noteLabel.font!, .foregroundColor: noteLabel.textColor!, .paragraphStyle: centred,
+            .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: centred,
         ])
         if let link, let range = note.range(of: link.text) {
             text.addAttribute(.link, value: link.url, range: NSRange(range, in: note))
         }
-        noteLabel.isSelectable = link != nil
         return text
     }
 
@@ -177,11 +176,6 @@ final class SheetWindow: NSObject, NSWindowDelegate {
         messageLabel.textColor = .secondaryLabelColor
         messageLabel.alignment = .center
         messageLabel.preferredMaxLayoutWidth = Self.width - 2 * Self.margin
-        noteLabel.font = .systemFont(ofSize: 12)
-        noteLabel.textColor = .secondaryLabelColor
-        noteLabel.alignment = .center
-        noteLabel.allowsEditingTextAttributes = true  // for the link to show as one and open
-        noteLabel.preferredMaxLayoutWidth = Self.width - 2 * Self.margin
         field.font = .monospacedDigitSystemFont(ofSize: 22, weight: .medium)
         field.alignment = .center
         field.bezelStyle = .roundedBezel
@@ -208,12 +202,12 @@ final class SheetWindow: NSObject, NSWindowDelegate {
         buttonRow.addArrangedSubview(primaryButton)
         buttonRow.setHuggingPriority(.required, for: .horizontal)  // stays centred, also with one button
 
-        let stack = NSStackView(views: [titleLabel, messageLabel, noteLabel, field, progressStack, buttonRow])
+        let stack = NSStackView(views: [titleLabel, messageLabel, noteView, field, progressStack, buttonRow])
         stack.orientation = .vertical
         stack.alignment = .centerX
         stack.spacing = 8
         stack.setCustomSpacing(22, after: messageLabel)
-        stack.setCustomSpacing(22, after: noteLabel)
+        stack.setCustomSpacing(22, after: noteView)
         stack.setCustomSpacing(22, after: field)
         stack.setCustomSpacing(22, after: progressStack)
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -233,7 +227,7 @@ final class SheetWindow: NSObject, NSWindowDelegate {
             content.widthAnchor.constraint(equalToConstant: Self.width),
             bar.widthAnchor.constraint(equalToConstant: Self.width - 2 * Self.margin),
             messageLabel.widthAnchor.constraint(equalToConstant: Self.width - 2 * Self.margin),
-            noteLabel.widthAnchor.constraint(equalToConstant: Self.width - 2 * Self.margin),
+            noteView.widthAnchor.constraint(equalToConstant: Self.width - 2 * Self.margin),
             field.widthAnchor.constraint(equalToConstant: 170),
         ])
         window = w
@@ -296,6 +290,42 @@ private let redLight = rgb(0.90, 0.28, 0.33)   // #E5484D
 private let redDark = rgb(0.42, 0.06, 0.20)    // #6B1033
 
 /// The header: a gradient with drifting bubbles, and the phone from the icon floating in the middle with a badge.
+/// The note under the message: a text view, not a label, since only a text view shows the pointing hand over its
+/// link (a label shows the text cursor there) and opens it with one click. As tall as its text.
+final class NoteView: NSTextView {
+    private let storage = NSTextStorage()  // a text view built on its own container doesn't keep the storage
+
+    init(width: CGFloat) {
+        let layout = NSLayoutManager(), container = NSTextContainer(size: NSSize(width: width, height: .greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+        super.init(frame: NSRect(x: 0, y: 0, width: width, height: 0), textContainer: container)
+        isEditable = false
+        isSelectable = true  // links only open in selectable text
+        drawsBackground = false
+        textContainerInset = .zero
+        isVerticallyResizable = false
+        isHorizontallyResizable = false
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    var text: NSAttributedString {
+        get { storage }
+        set {
+            storage.setAttributedString(newValue)
+            invalidateIntrinsicContentSize()
+        }
+    }
+
+    override var intrinsicContentSize: NSSize {
+        guard let layout = layoutManager, let container = textContainer else { return super.intrinsicContentSize }
+        layout.ensureLayout(for: container)
+        return NSSize(width: NSView.noIntrinsicMetric, height: ceil(layout.usedRect(for: container).height))
+    }
+}
+
 /// While downloading, its screen fills up like a glass of water.
 final class HeroView: NSView {
     var art: Sheet.Art = .download { didSet { needsDisplay = true } }
