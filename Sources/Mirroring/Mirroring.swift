@@ -313,6 +313,7 @@ final class Mirroring: NSObject {
     private func show(_ w: PhoneWindow) {
         NSApp.setActivationPolicy(.regular)
         NSApp.mainMenu = mainMenu
+        w.placeFirstTime(on: SheetWindow.shared.screen)  // still open: it closes once the phone shows
         w.makeFirstResponder(w.phone)
         bringToFront()
     }

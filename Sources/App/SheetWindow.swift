@@ -55,6 +55,8 @@ final class SheetWindow: NSObject, NSWindowDelegate {
     private static let inset: CGFloat = 14  // the header's, from the window's sides
 
     var isVisible: Bool { window?.isVisible ?? false }
+    /// The screen it's open on.
+    var screen: NSScreen? { isVisible ? window?.screen : nil }
     /// Counts the screens shown, so whoever showed one can tell when it's been replaced.
     private(set) var shown = 0
     /// What's typed in the text field.

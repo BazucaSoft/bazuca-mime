@@ -45,6 +45,7 @@ final class PhoneWindow: NSWindow, NSWindowDelegate {
         content.onHover = { [weak self] inside in self?.hovered(inside) }
         contentView = content
         sizeButtonsSpace()
+        hasPlace = UserDefaults.standard.string(forKey: "NSWindow Frame Phone") != nil
         setFrameAutosaveName("Phone")
         fitAspect()
         // Screens added, removed or changed (resolution, arrangement).
@@ -243,6 +244,19 @@ final class PhoneWindow: NSWindow, NSWindowDelegate {
         let x = min(max(old.midX - size.width / 2, visible.minX), visible.maxX - size.width)
         let y = min(max(old.midY - size.height / 2, visible.minY), visible.maxY - size.height)
         setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true, animate: isVisible)
+    }
+
+    /// Where the window was last (remembered by macOS under its autosave name), or nowhere yet.
+    private var hasPlace = false
+
+    /// The first time, in the middle of a screen: the one the setup window is on, where the user is looking. Later,
+    /// where it was left.
+    func placeFirstTime(on screen: NSScreen?) {
+        guard !hasPlace, let visible = (screen ?? NSScreen.main)?.visibleFrame else { return }
+        hasPlace = true
+        let size = frame.width > visible.width || frame.height > visible.height ? fitted(visible.size) : frame.size
+        setFrame(NSRect(x: visible.midX - size.width / 2, y: visible.midY - size.height / 2, width: size.width, height: size.height),
+                 display: true)
     }
 
     /// Puts the phone in a frame, or takes it out, and fits the window to its new shape.
