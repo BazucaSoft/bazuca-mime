@@ -1,0 +1,14 @@
+{
+  "pins" : [
+    {
+      "identity" : "bazuca-kit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/BazucaSoft/bazuca-kit.git",
+      "state" : {
+        "revision" : "75d379c6c4d644e149cb247bb8389170381ac2d6",
+        "version" : "1.0.1"
+      }
+    }
+  ],
+  "version" : 2
+}

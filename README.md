@@ -71,6 +71,9 @@ then go to **System Settings › Privacy & Security** and click **Open Anyway**.
 When it opens, Bazuca Mime adds itself to the menu bar and starts at login. Turn that off in its menu
 (**Start at Login**). Click the masks and choose **Start Mirroring**.
 
+It updates itself: once a day it looks for a new release here and offers it (**Check for Updates…** in its menu looks
+now). The update replaces the app where it is and opens it again.
+
 ### Setting up scrcpy
 
 If scrcpy and adb from Homebrew are on your Mac, the app uses them:
@@ -155,6 +158,8 @@ adb (USB, or your local network for Wireless debugging) and nowhere else.
 The app connects to the internet only to:
 
 - **Find and download scrcpy**, when you ask it to: `api.github.com` and `github.com` (scrcpy's releases).
+- **Check for its own updates**, once a day and when you ask it to: `api.github.com` (this project's latest release),
+  and `github.com` to download an update you choose to install.
 - **Look up a frame for your phone**, the first time each phone model connects, sending only its name and model:
   `android.googlesource.com` for Google Pixel phones and `open-device-frame.vercel.app` for others.
 
@@ -199,7 +204,9 @@ screen, to say so over the black picture and to light the phone's screen when it
 
 ## Building from source
 
-Requires Xcode (the command line tools alone lack `actool`, used for the icon). No other dependencies.
+Requires Xcode (the command line tools alone lack `actool`, used for the icon). The first build also fetches
+[Bazuca Kit](https://github.com/BazucaSoft/bazuca-kit) with Swift Package Manager: the updater shared by the Bazuca
+Soft apps (MIT, by the same author).
 
 ```sh
 make            # builds and installs /Applications/Bazuca Mime.app, and starts it
@@ -213,7 +220,7 @@ Builds are signed ad hoc by default. To sign with your own certificate, put `SIG
 
 ```
 Sources/
-  App/         entry point, start at login, settings file, menu bar, settings popover, setup window
+  App/         entry point, start at login, updates, settings file, menu bar, settings popover, setup window
   Mirroring/   the scrcpy session: sockets, control messages, video and audio, the phone's screen state
   Window/      the phone window: toolbar, phone view, keyboard mapping, device frames
   Scrcpy/      finding and downloading scrcpy, adb, pairing a phone, phone settings

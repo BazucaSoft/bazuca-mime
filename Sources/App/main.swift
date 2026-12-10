@@ -17,7 +17,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var mirrorWhenOpened = false
 
     func applicationDidFinishLaunching(_: Notification) {
-        if mirrorWhenOpened && !openedAtLogin() { Mirroring.shared.start() }
+        let quiet = FileManager.default.fileExists(atPath: quietPath)  // reopened by an update (see Updates)
+        try? FileManager.default.removeItem(atPath: quietPath)
+        if mirrorWhenOpened && !quiet && !openedAtLogin() { Mirroring.shared.start() }
+    }
+
+    /// Quitting other than from the menus (an update, logging out): the phone's settings are put back.
+    func applicationWillTerminate(_: Notification) {
+        Mirroring.shared.stopAndWait()
     }
 
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
@@ -54,6 +61,7 @@ func runDaemon() {
     app.delegate = appDelegate
     config = Config.load()
     menuBar = MenuBar()
+    Updates.start()
     guard Scrcpy.find() != nil else {
         Installer.shared.offer()
         return app.run()

@@ -21,7 +21,8 @@ Xcode and `make`; see [Building from source](README.md#building-from-source). `m
 
 ## Code
 
-- Plain Swift and AppKit, no dependencies, built with `swiftc` from the Makefile (no Xcode project).
+- Plain Swift and AppKit, built by the Makefile with Swift Package Manager (no Xcode project). The one dependency is
+  Bazuca Kit, for updates; its design system isn't used here.
 - One main type per file, named after it, in the folder for its part of the app (see the README's project layout).
 - Comments say why, in plain words, as the existing code does.
 - The app must keep working on macOS 12: check newer APIs with `#available`.

@@ -11,8 +11,8 @@ APP = /Applications/Bazuca Mime.app
 TMP = $(NAME).app.tmp
 ZIP = Bazuca-Mime.zip
 SIGN = -
-SWIFTC = swiftc -O -swift-version 5
-SOURCES = $(sort $(shell find Sources -name '*.swift'))
+# Both architectures in one build: SwiftPM (Package.swift) also fetches bazuca-kit, for the updater.
+BUILD = swift build -c release --arch arm64 --arch x86_64
 # `make` alone installs, even when local.mk adds targets of its own.
 .DEFAULT_GOAL := install
 -include local.mk
@@ -36,10 +36,8 @@ zip:
 # actool resolves relative paths against the folder it first ran in, hence $(CURDIR).
 bundle:
 	rm -rf $(TMP) && mkdir -p $(TMP)/Contents/MacOS $(TMP)/Contents/Resources
-	$(SWIFTC) -target arm64-apple-macos12.0 -o $(TMP)/arm64 $(SOURCES)
-	$(SWIFTC) -target x86_64-apple-macos12.0 -o $(TMP)/x86_64 $(SOURCES)
-	lipo -create -output "$(TMP)/Contents/MacOS/$(EXE)" $(TMP)/arm64 $(TMP)/x86_64
-	rm $(TMP)/arm64 $(TMP)/x86_64
+	$(BUILD)
+	cp "$$($(BUILD) --show-bin-path)/BazucaMime" "$(TMP)/Contents/MacOS/$(EXE)"
 	strip -x "$(TMP)/Contents/MacOS/$(EXE)"
 	cp Resources/Info.plist $(TMP)/Contents/
 	cp LICENSE $(TMP)/Contents/Resources/

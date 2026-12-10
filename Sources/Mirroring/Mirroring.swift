@@ -147,7 +147,7 @@ final class Mirroring: NSObject {
                 self?.show(w)
                 self?.freshPictureWanted = true
             }
-            if SheetWindow.shared.isVisible, Installer.shared.isIdle { SheetWindow.shared.close() }  // "Looking for…"
+            if SheetWindow.shared.isVisible, Installer.shared.isIdle, Updates.isIdle { SheetWindow.shared.close() }  // "Looking for…"
         }
         s.onVideoSize = { [weak self] size in self?.videoSizeChanged(size) }
         s.onClipboard = { [weak self] text in self?.phoneCopied(text) }
@@ -363,6 +363,7 @@ final class Mirroring: NSObject {
         let right = String(UnicodeScalar(NSRightArrowFunctionKey)!)
         submenu("Bazuca Mime", [
             item("About Bazuca Mime", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""),
+            item("Check for Updates…", #selector(checkForUpdates), "", target: self),
             .separator(),
             item("Hide Bazuca Mime", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
@@ -400,6 +401,7 @@ final class Mirroring: NSObject {
     @objc private func home() { press(AndroidKey.home) }
     @objc private func back() { press(AndroidKey.back) }
     @objc private func recents() { press(AndroidKey.appSwitch) }
+    @objc private func checkForUpdates() { Updates.check() }
     @objc private func notifications() { send(.expandNotificationPanel) }
     @objc private func volumeUp() { press(AndroidKey.volumeUp) }
     @objc private func volumeDown() { press(AndroidKey.volumeDown) }

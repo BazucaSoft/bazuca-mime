@@ -37,6 +37,8 @@ final class MenuBar: NSObject, NSMenuDelegate {
         if tools != nil {
             menu.addItem(withTitle: "Pair a Phone…", action: #selector(pair), keyEquivalent: "").target = self
         }
+        let update = Updates.available.map { "Update Bazuca Mime to \($0)…" } ?? "Check for Updates…"
+        menu.addItem(withTitle: update, action: #selector(checkForUpdates), keyEquivalent: "").target = self
         let login = NSMenuItem(title: "Start at Login", action: #selector(toggleLogin(_:)), keyEquivalent: "")
         login.target = self
         login.state = startsAtLogin() ? .on : .off
@@ -53,6 +55,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
     @objc private func setUp() { Installer.shared.offer() }
     @objc private func pair() { Pairing.shared.start() }
     @objc private func checkUpdates() { Installer.shared.checkForUpdate() }
+    @objc private func checkForUpdates() { Updates.check() }
 
     @objc private func toggleLogin(_ mi: NSMenuItem) { setStartAtLogin(mi.state == .off) }
 

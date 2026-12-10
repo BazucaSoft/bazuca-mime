@@ -3,3 +3,4 @@ local.mk
 *.zip
 zip.tmp/
 .DS_Store
+.build/

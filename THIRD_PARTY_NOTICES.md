@@ -1,8 +1,10 @@
 # Third-party notices
 
-Bazuca Mime's own code is under the [MIT License](LICENSE). The repository and the app bundle contain no
-third-party code or assets: no libraries, no frameworks other than Apple's, no fonts, no device frames. The icons in
-the interface are SF Symbols, drawn by macOS.
+Bazuca Mime's own code is under the [MIT License](LICENSE). The app also includes
+[Bazuca Kit](https://github.com/BazucaSoft/bazuca-kit), the code the Bazuca Soft apps share (its updater), by the
+same author and under the same license. The repository and the app bundle contain no third-party code or assets: no
+libraries, no frameworks other than Apple's, no fonts, no device frames. The icons in the interface are SF Symbols,
+drawn by macOS.
 
 The app works with the software and content below, which it doesn't include. Each stays under its own license and
 terms, and comes from its own source to your Mac.

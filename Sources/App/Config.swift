@@ -4,6 +4,8 @@ let home = String(cString: getenv("HOME"))
 let configDir = home + "/.config/mime"
 let configPath = configDir + "/config"
 let lockPath = configDir + "/lock"
+/// Written before an update reopens the app while it isn't mirroring: the new copy opens without starting to.
+let quietPath = configDir + "/quiet"
 
 /// The options in the phone window's settings. Each phone keeps its own.
 struct PhoneOptions {
