@@ -28,6 +28,10 @@ final class Pairing {
     private var found: String?   // typing: the phone's pairing address, once it announces it
     private var looking = false  // an adb call is under way: no pile-up
 
+    /// The README's steps for Developer options and Wireless debugging, in plain words.
+    private static let help = (text: "how to set up your phone",
+                               url: URL(string: "https://github.com/BazucaSoft/bazuca-mime#setting-up-your-phone")!)
+
     /// A phone paired before, out of reach.
     func waitForPhone() {
         wait(.waiting, behind: Sheet(
@@ -48,8 +52,9 @@ final class Pairing {
             art: .code(code), title: "Pair your phone",
             message: "On your phone, turn on Developer options › Wireless debugging, tap Pair device with QR code, "
                 + "and scan this code.",
-            note: "Your phone and this Mac need to be on the same Wi-Fi. No Developer options? In Settings › About "
-                + "phone, tap Build number seven times. Or plug it in with USB debugging on.",
+            note: "Your phone and this Mac need to be on the same Wi-Fi. New to Developer options and Wireless "
+                + "debugging? See \(Self.help.text).",
+            link: Self.help,
             progress: .busy, detail: "Waiting for your phone…",
             primary: .init(title: "Use Pairing Code") { self.startTyping() },
             secondary: .init(title: "Cancel") { self.cancel() }), every: 1)
@@ -62,7 +67,8 @@ final class Pairing {
             art: .connecting, title: "Pair with a code",
             message: "On your phone, turn on Developer options › Wireless debugging, tap Pair device with pairing "
                 + "code, and type the code it shows.",
-            note: "Your phone and this Mac need to be on the same Wi-Fi.",
+            note: "Your phone and this Mac need to be on the same Wi-Fi. New to this? See \(Self.help.text).",
+            link: Self.help,
             field: "6-digit code",
             progress: .busy, detail: "Looking for your phone…",
             primary: .init(title: "Pair") { self.pairTyped() },

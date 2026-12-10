@@ -54,7 +54,7 @@ The **Phone** menu uses the iOS Simulator's shortcuts where it has them:
 - An Android phone with **Developer options › Wireless debugging** turned on (Android 11 and later), or **USB
   debugging** with a cable. The first time, the app pairs the phone with this Mac: it shows a QR code that you scan
   in Wireless debugging › **Pair device with QR code**, or you type the code from **Pair device with pairing code**
-  (also from **Pair a Phone…** in its menu).
+  (also from **Pair a Phone…** in its menu). New to this? See [Setting up your phone](#setting-up-your-phone).
 - [scrcpy](https://github.com/Genymobile/scrcpy). It isn't bundled with the app; see [Setting up scrcpy](#setting-up-scrcpy).
 
 Phone sound needs Android 11 or later.
@@ -100,6 +100,30 @@ To use adb in your own projects, install Google's
 [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) (on their own, with Android
 Studio, or with `brew install --cask android-platform-tools`). With scrcpy from Homebrew too, the app then uses that
 same adb, and there's only one on your Mac.
+
+### Setting up your phone
+
+Bazuca Mime reaches the phone through Android's **Wireless debugging**, a setting for app developers that stays
+hidden until you turn on **Developer options**. You set it up once:
+
+1. **Turn on Developer options.** On the phone, open **Settings › About phone** and tap **Build number** seven
+   times, until it says you're now a developer (it may ask for your PIN first). On Xiaomi phones, tap **OS version**
+   (or **MIUI version**) instead. Other brands keep Build number elsewhere: Google lists where in
+   [Configure on-device developer options](https://developer.android.com/studio/debug/dev-options#enable).
+2. **Turn on Wireless debugging.** Open **Settings › System › Developer options** (on some phones, **Developer
+   options** is right in **Settings**), turn on **Wireless debugging**, and allow it on your Wi-Fi network. The
+   phone and the Mac need to be on the same Wi-Fi.
+3. **Pair the phone with this Mac.** Click the masks in the menu bar and choose **Start Mirroring**: the first time,
+   the app shows a QR code. On the phone, tap the words **Wireless debugging** (not its switch), then **Pair device
+   with QR code**, and scan it. Or tap **Pair device with pairing code** and, in the app, **Use Pairing Code** to
+   type the code the phone shows.
+
+After that, mirroring starts whenever Wireless debugging is on. The phone turns it off when it changes Wi-Fi
+network, and some phones after a while: turn it on again in Developer options, or add its tile to Quick Settings
+(**Developer options › Quick settings developer tiles › Wireless debugging**).
+
+With a cable instead: turn on **USB debugging** in Developer options, plug the phone in, and allow this Mac when the
+phone asks.
 
 ## What it changes on your phone
 
