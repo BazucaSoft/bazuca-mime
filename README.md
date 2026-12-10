@@ -193,7 +193,7 @@ Sources/
   Mirroring/   the scrcpy session: sockets, control messages, video and audio, the phone's screen state
   Window/      the phone window: toolbar, phone view, keyboard mapping, device frames
   Scrcpy/      finding and downloading scrcpy, adb, pairing a phone, phone settings
-Resources/     Info.plist, the login agent, the menu bar icon and the app icon
+Resources/     Info.plist, the menu bar icon and the app icon
 ```
 
 Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).

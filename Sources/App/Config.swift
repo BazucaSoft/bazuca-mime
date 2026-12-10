@@ -4,11 +4,6 @@ let home = String(cString: getenv("HOME"))
 let configDir = home + "/.config/mime"
 let configPath = configDir + "/config"
 let lockPath = configDir + "/lock"
-/// Written when another copy takes over (see prepareToQuit), so mirroring carries on there.
-let resumePath = configDir + "/resume"
-/// Written when the app reopens itself (see setStartAtLogin): that copy wasn't opened by the user, so it doesn't
-/// start mirroring by itself.
-let handoverPath = configDir + "/handover"
 
 /// The options in the phone window's settings. Each phone keeps its own.
 struct PhoneOptions {

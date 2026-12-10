@@ -13,6 +13,13 @@ func note(_ s: String) { fputs(timeFormat.string(from: Date()) + s + "\n", stder
 
 /// Opening Bazuca Mime while it runs (Finder, Spotlight, Launchpad) starts mirroring, or shows the phone.
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// Set once scrcpy is found: mirroring starts when the app has opened, unless it opened at login.
+    var mirrorWhenOpened = false
+
+    func applicationDidFinishLaunching(_: Notification) {
+        if mirrorWhenOpened && !openedAtLogin() { Mirroring.shared.start() }
+    }
+
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
         Mirroring.shared.start()
         return false
@@ -26,28 +33,21 @@ private let appDelegate = AppDelegate()
 func quitApp() {
     let wireless = config.wirelessOffOnQuit || (config.wirelessOffOnStop && Mirroring.shared.isOn)
     Mirroring.shared.stopAndWait(turningOffWireless: wireless)
-    exit(0)  // launchd only restarts the app after a crash
+    exit(0)
 }
 
 // MARK: - Daemon
 
-/// Held while running, so only one copy runs; let go early by prepareToQuit for the copy taking over.
-private var lock: Int32 = -1
-
 func runDaemon() {
-    // launchd can't put "~" in the bundled plist's StandardErrorPath, so the log is opened here.
+    // Opened by Finder or at login, its output goes nowhere: to the log instead.
     if isatty(STDERR_FILENO) == 0 { freopen(logPath, "a", stderr); setvbuf(stderr, nil, _IOLBF, 0) }  // freopen makes it fully buffered
     try? FileManager.default.createDirectory(atPath: configDir, withIntermediateDirectories: true)
-    // Close-on-exec: adb must not inherit the lock, or a copy taking over would find it still held.
-    lock = open(lockPath, O_CREAT | O_RDWR | O_CLOEXEC, 0o644)
-    // A copy that is handing over (see setStartAtLogin) may still hold the lock for a moment.
-    var locked = false
-    for _ in 0..<50 where lock >= 0 {
-        if flock(lock, LOCK_EX | LOCK_NB) == 0 { locked = true; break }
-        usleep(100_000)
-    }
-    guard locked else { note("Bazuca Mime is already running."); exit(1) }
+    // Held while running, so only one copy runs. Close-on-exec: adb, which outlives the app, must not inherit it,
+    // or the next copy would find it still held.
+    let lock = open(lockPath, O_CREAT | O_RDWR | O_CLOEXEC, 0o644)
+    guard lock >= 0, flock(lock, LOCK_EX | LOCK_NB) == 0 else { note("Bazuca Mime is already running."); exit(1) }
     startAtLoginOnFirstOpen()
+    updateLoginItem()
 
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
@@ -63,12 +63,7 @@ func runDaemon() {
         PhoneSetting.all.forEach { $0.set(false) }  // left on by a crash, or by a phone that went away first
         FrameStore.forgetMissing()  // sources add phones over time
     }
-    // Opened by the user (not at login, not reopening itself), or taking over from a copy that was mirroring.
-    let fm = FileManager.default
-    let resume = fm.fileExists(atPath: resumePath), handover = fm.fileExists(atPath: handoverPath)
-    try? fm.removeItem(atPath: resumePath)
-    try? fm.removeItem(atPath: handoverPath)
-    if resume || !(isLoginItem || handover) { Mirroring.shared.start() }
+    appDelegate.mirrorWhenOpened = true
     app.run()
 }
 
@@ -86,111 +81,115 @@ func run(_ path: String, _ args: [String]) -> Int32 {
     return p.terminationStatus
 }
 
+/// Starts at every login, and now, as it does at login (without mirroring).
 func install() {
     guard enableStartAtLogin() else { exit(1) }
+    // Opening it while it runs would start mirroring (see applicationShouldHandleReopen).
+    if NSRunningApplication.runningApplications(withBundleIdentifier: label).isEmpty {
+        run("/usr/bin/open", [Bundle.main.bundlePath, "--args", "login"])
+    }
     print("""
         Installed: Bazuca Mime starts now and at every login.
         Log: ~/Library/Logs/mime.log
         """)
 }
 
+func uninstall() {
+    disableStartAtLogin()
+    print("Removed start at login.")
+}
+
 // MARK: - Start at login
 
-/// Started by launchd as the login item (not opened from Finder, Spotlight or Terminal).
-let isLoginItem = ProcessInfo.processInfo.environment["XPC_SERVICE_NAME"] == label
+// The login item only opens the app, as Finder would: turning it on or off leaves the running app alone.
 
-/// Starts the app at every login, and now. Errors go to the log.
+/// Older versions' login item ran the app itself (launchd's job was the app, kept alive), so removing it stopped
+/// the app.
+let runByOldLoginItem = ProcessInfo.processInfo.environment["XPC_SERVICE_NAME"] == label
+
+/// Opened at login (not from Finder, Spotlight or Terminal): it waits to be asked before mirroring. Asked while the
+/// app opens (applicationDidFinishLaunching), when the event that opened it is at hand.
+func openedAtLogin() -> Bool {
+    // The LaunchAgent opens it with "login"; one from an older version ran the app itself.
+    if args.first == "login" || runByOldLoginItem { return true }
+    let event = NSAppleEventManager.shared().currentAppleEvent  // the login item (macOS 13+)
+    return event?.eventID == kAEOpenApplication
+        && event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+}
+
+/// Adds the app to the login items. Errors go to the log.
 @discardableResult
 func enableStartAtLogin() -> Bool {
-    guard let exe = Bundle.main.executableURL?.resolvingSymlinksInPath().path else { return false }
     if #available(macOS 13, *), signedWithTeam() {
         // Registered from inside the app, Login Items shows it with the app's name and icon.
         legacyUninstall()
-        let service = SMAppService.agent(plistName: "\(label).plist")
-        // Already registered: restarted, so a rebuilt app is the one that runs. Unregistering and registering again
-        // straight away leaves macOS's record of it inconsistent ("invalid record generation"), and it then refuses.
-        if service.status == .enabled, run("/bin/launchctl", ["kickstart", "-k", "gui/\(getuid())/\(label)"]) == 0 { return true }
-        do { try service.register() } catch {
-            // Refused when it was turned off in Login Items, or when macOS's record of it went stale: a plain
-            // LaunchAgent does the same job.
+        unregisterOldAgent()
+        let app = SMAppService.mainApp
+        if app.status == .enabled { return true }
+        do { try app.register() } catch {
+            // Refused when it was turned off in Login Items: a plain LaunchAgent does the same job.
             note("Could not register \(label) (\(error.localizedDescription)): using a LaunchAgent instead.")
-            if legacyInstall(exe) { return true }
-            SMAppService.openSystemSettingsLoginItems()  // turned off there: only the user can turn it on
+            if legacyInstall() { return true }
+            SMAppService.openSystemSettingsLoginItems()  // only the user can turn it on there
             return false
         }
-        if service.status == .requiresApproval {
+        if app.status == .requiresApproval {
             note("Turn on Bazuca Mime in System Settings > General > Login Items.")
             SMAppService.openSystemSettingsLoginItems()
         }
         return true
     }
-    unregisterAgent()
-    return legacyInstall(exe)
+    unregisterLoginItem()
+    return legacyInstall()
+}
+
+func disableStartAtLogin() {
+    unregisterLoginItem()
+    legacyUninstall()
 }
 
 func startsAtLogin() -> Bool {
     if FileManager.default.fileExists(atPath: plistPath) { return true }  // a LaunchAgent, or the fallback to one
-    if #available(macOS 13, *), signedWithTeam() { return SMAppService.agent(plistName: "\(label).plist").status == .enabled }
+    if #available(macOS 13, *), signedWithTeam() { return SMAppService.mainApp.status == .enabled }
     return false
 }
 
-/// The first time the app is opened (Finder, Spotlight) it also starts at every login, and the login item takes over,
-/// mirroring as the user opened the app to.
+func setStartAtLogin(_ on: Bool) {
+    if on { enableStartAtLogin() } else { disableStartAtLogin() }
+}
+
+/// The first time the app is opened (Finder, Spotlight) it also starts at every login.
 func startAtLoginOnFirstOpen() {
     let flag = configDir + "/opened"
-    guard !isLoginItem, isatty(STDIN_FILENO) == 0, !FileManager.default.fileExists(atPath: flag) else { return }
+    guard args.first != "login", isatty(STDIN_FILENO) == 0, !FileManager.default.fileExists(atPath: flag) else { return }
     FileManager.default.createFile(atPath: flag, contents: nil)
-    if enableStartAtLogin(), startsAtLogin() {
-        flock(lock, LOCK_UN)  // nothing else has started yet (no menu bar, no mirroring) for prepareToQuit to stop
-        FileManager.default.createFile(atPath: resumePath, contents: nil)
-        exit(0)
+    enableStartAtLogin()
+}
+
+/// An older version's login item is replaced by one that opens the app.
+func updateLoginItem() {
+    if let plist = try? String(contentsOfFile: plistPath, encoding: .utf8), !plist.contains("/usr/bin/open") {
+        enableStartAtLogin()
+    } else if #available(macOS 13, *), oldAgent.status == .enabled || oldAgent.status == .requiresApproval {
+        enableStartAtLogin()
     }
 }
 
-/// Removing the login item also stops the process it started, so the running copy hands over: to the login item
-/// when turning it on, to a new copy of the app when turning it off.
-func setStartAtLogin(_ on: Bool) {
-    if on {
-        if enableStartAtLogin(), startsAtLogin() { prepareToQuit(); exit(0) }
-        return
-    }
-    // NSWorkspace.openApplication (createsNewApplicationInstance) from here opened no new copy (seen in the system log).
-    // A small shell, which outlives this process (AbandonProcessGroup in the login item), opens the app once this
-    // copy is gone.
-    prepareToQuit()
-    FileManager.default.createFile(atPath: handoverPath, contents: nil)
-    let reopen = Process()
-    reopen.executableURL = URL(fileURLWithPath: "/bin/sh")
-    reopen.arguments = ["-c", "while kill -0 \(getpid()) 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open \"$0\"",
-                        Bundle.main.bundlePath]
-    reopen.standardOutput = FileHandle.nullDevice
-    reopen.standardError = FileHandle.nullDevice
-    do { try reopen.run() } catch { note("Could not reopen the app: \(error)") }
-    uninstall()
-    exit(0)
-}
-
-/// Before another copy takes over (see setStartAtLogin): it starts mirroring again if this one was, and gets the
-/// lock at once.
-func prepareToQuit() {
-    if Mirroring.shared.isOn { FileManager.default.createFile(atPath: resumePath, contents: nil) }
-    Mirroring.shared.stopAndWait()
-    if lock >= 0 { flock(lock, LOCK_UN) }
-}
-
-func legacyInstall(_ exe: String) -> Bool {
+/// Opens the app at login with "login" (see openedAtLogin). Loaded by launchd at the next login, not now: the app
+/// is already running.
+func legacyInstall() -> Bool {
+    unloadOldJob()
     let plist = """
         <?xml version="1.0" encoding="UTF-8"?>
         <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
         <plist version="1.0">
         <dict>
             <key>Label</key><string>\(label)</string>
-            <key>ProgramArguments</key><array><string>\(exe)</string><string>run</string></array>
+            <key>ProgramArguments</key><array>
+                <string>/usr/bin/open</string><string>\(Bundle.main.bundlePath)</string><string>--args</string><string>login</string>
+            </array>
             <key>RunAtLoad</key><true/>
-            <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
-            <key>ProcessType</key><string>Interactive</string>
-            <key>AbandonProcessGroup</key><true/>
-            <key>StandardErrorPath</key><string>\(logPath)</string>
+            <key>AssociatedBundleIdentifiers</key><string>\(label)</string>
         </dict>
         </plist>
 
@@ -198,18 +197,19 @@ func legacyInstall(_ exe: String) -> Bool {
     do { try plist.write(toFile: plistPath, atomically: true, encoding: .utf8) } catch {
         note("Could not write \(plistPath): \(error)"); return false
     }
-    run("/bin/launchctl", ["bootout", "gui/\(getuid())/\(label)"])
-    sleep(2)  // bootstrap right after bootout fails with error 5
-    guard run("/bin/launchctl", ["bootstrap", "gui/\(getuid())", plistPath]) == 0 else {
-        note("launchctl failed to load \(plistPath)."); return false
-    }
     return true
 }
 
+/// Removing the file is enough: launchd only reads it at login.
 func legacyUninstall() {
-    guard FileManager.default.fileExists(atPath: plistPath) else { return }
-    run("/bin/launchctl", ["bootout", "gui/\(getuid())/\(label)"])
     try? FileManager.default.removeItem(atPath: plistPath)
+    unloadOldJob()
+}
+
+/// An older version's job is unloaded too, or it would start the app again after a crash; not when it is this copy,
+/// which unloading would stop (it is gone at logout anyway).
+func unloadOldJob() {
+    if !runByOldLoginItem { run("/bin/launchctl", ["bootout", "gui/\(getuid())/\(label)"]) }
 }
 
 /// SMAppService pins the login item to the app's signature: an ad-hoc signed build (no team) is refused after every
@@ -223,14 +223,21 @@ func signedWithTeam() -> Bool {
     return (info as? [String: Any])?[kSecCodeInfoTeamIdentifier as String] != nil
 }
 
-func unregisterAgent() {
-    if #available(macOS 13, *) { try? SMAppService.agent(plistName: "\(label).plist").unregister() }
+func unregisterLoginItem() {
+    if #available(macOS 13, *) { try? SMAppService.mainApp.unregister() }
+    unregisterOldAgent()
 }
 
-func uninstall() {
-    unregisterAgent()
-    legacyUninstall()
-    print("Removed start at login.")
+/// Older signed builds registered an agent bundled in the app, which ran the app itself.
+@available(macOS 13, *)
+var oldAgent: SMAppService { SMAppService.agent(plistName: "\(label).plist") }
+
+/// Removed, unless it is this copy, which removing would stop (the bundle no longer has its plist, so it doesn't run
+/// at the next login).
+func unregisterOldAgent() {
+    guard #available(macOS 13, *), !runByOldLoginItem, oldAgent.status == .enabled || oldAgent.status == .requiresApproval
+    else { return }
+    do { try oldAgent.unregister() } catch { note("Could not remove the old login item: \(error.localizedDescription)") }
 }
 
 func help() {
@@ -239,7 +246,7 @@ func help() {
         (menu bar masks: click for the menu to start or stop; opening Bazuca Mime starts too)
 
         Commands:
-          mime install     start automatically at login (launchd)
+          mime install     start automatically at login, and now
           mime uninstall   remove start at login
           mime run         run in the foreground
           mime help        show this list
@@ -256,7 +263,7 @@ var args = CommandLine.arguments.dropFirst().filter { !$0.hasPrefix("-psn") }
 if args.isEmpty && isatty(STDIN_FILENO) == 0 { args = ["run"] }
 
 switch args.first {
-case "run": runDaemon()
+case "run", "login": runDaemon()
 case "install": install()
 case "uninstall": uninstall()
 case nil, "help", "-h", "--help": help()

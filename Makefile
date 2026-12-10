@@ -6,7 +6,6 @@
 #   SIGN = Apple Development          sign with your certificate (Xcode › Settings › Apple Accounts); the login item
 #                                     then shows the app's name and icon
 NAME = mime
-ID = com.bazucasoft.mime
 EXE = Bazuca Mime
 APP = /Applications/Bazuca Mime.app
 TMP = $(NAME).app.tmp
@@ -17,8 +16,8 @@ SOURCES = $(sort $(shell find Sources -name '*.swift'))
 # `make` alone installs, even when local.mk adds targets of its own.
 .DEFAULT_GOAL := install
 -include local.mk
-# `install` (re)registers the login item: from inside the app on macOS 13+ when signed with a certificate,
-# otherwise ~/Library/LaunchAgents.
+# `install` adds the login item (the app's own on macOS 13+ when signed with a certificate, otherwise a LaunchAgent
+# in ~/Library/LaunchAgents) and opens the app.
 RESTART = "$(APP)/Contents/MacOS/$(EXE)" install
 
 # A running copy is quit first: once its code on disk changes, macOS takes away its Local Network access.
@@ -36,7 +35,7 @@ zip:
 
 # actool resolves relative paths against the folder it first ran in, hence $(CURDIR).
 bundle:
-	rm -rf $(TMP) && mkdir -p $(TMP)/Contents/MacOS $(TMP)/Contents/Resources $(TMP)/Contents/Library/LaunchAgents
+	rm -rf $(TMP) && mkdir -p $(TMP)/Contents/MacOS $(TMP)/Contents/Resources
 	$(SWIFTC) -target arm64-apple-macos12.0 -o $(TMP)/arm64 $(SOURCES)
 	$(SWIFTC) -target x86_64-apple-macos12.0 -o $(TMP)/x86_64 $(SOURCES)
 	lipo -create -output "$(TMP)/Contents/MacOS/$(EXE)" $(TMP)/arm64 $(TMP)/x86_64
@@ -47,7 +46,6 @@ bundle:
 	cp Resources/menubar.png $(TMP)/Contents/Resources/
 	xcrun actool "$(CURDIR)/Resources/$(NAME).icon" --compile "$(CURDIR)/$(TMP)/Contents/Resources" --platform macosx --minimum-deployment-target 12.0 \
 		--app-icon $(NAME) --output-partial-info-plist "$(CURDIR)/$(TMP)/icon.plist" >/dev/null && rm $(TMP)/icon.plist
-	cp Resources/launchd.plist $(TMP)/Contents/Library/LaunchAgents/$(ID).plist
 	codesign -s "$(SIGN)" -f $(TMP)
 
 clean:
